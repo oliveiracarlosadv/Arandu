@@ -4,6 +4,7 @@ import { useRoute } from './hooks/useAppState';
 import { ConsentHost } from './components/Consent';
 import { HomePage } from './pages/HomePage';
 import { Onboarding } from './components/Onboarding';
+import { MergeDialogHost } from './components/MergeDialog';
 import { ModeDialogHost } from './components/ModeDialog';
 
 const ResultPage = lazy(() => import('./pages/ResultPage'));
@@ -30,6 +31,7 @@ export function App() {
       <Suspense fallback={<div className="py-20 text-center text-sm text-ink-500">Carregando…</div>}>{page}</Suspense>
       <ConsentHost />
       <ModeDialogHost />
+      <MergeDialogHost />
       <Onboarding />
     </AppLayout>
   );

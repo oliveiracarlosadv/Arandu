@@ -15,6 +15,8 @@ import { countTokens, TOKENIZER_LABEL } from '../tokens/tokenEstimator';
 import { extractiveSummary } from '../ai/extractiveSummary';
 import { aiState, aiSummary, aiVerifyClassification } from '../ai/aiService';
 import { buildLines, linesToBlocks, pageRawText, type PageLayout } from '../layout/layoutEngine';
+import { parseInstructions } from '../custom/instructions';
+import { buildCustomMarkdown } from '../custom/customMarkdown';
 import type { Canvas2D } from '../image/imageTools';
 
 export interface PipelineHooks {
@@ -172,7 +174,7 @@ export async function processFile(file: File, opts: ProcessOptions, hooks: Pipel
   const plain = doc.rawText;
   let legal: LegalAnalysis | undefined;
   let documentType = 'Documento';
-  if (opts.legalAnalysis) {
+  if (opts.legalAnalysis || opts.mode === 'legal' || opts.mode === 'custom') {
     legal = analyzeLegal(doc.blocks, plain);
     documentType = legal.isLegal ? legal.documentType : 'Documento não jurídico';
     const aiReady = opts.useAi && aiState().status === 'ready';
@@ -201,7 +203,7 @@ export async function processFile(file: File, opts: ProcessOptions, hooks: Pipel
     }
   }
   onStep(5, {
-    status: opts.legalAnalysis || wantsSummary ? 'done' : 'skipped',
+    status: legal || wantsSummary ? 'done' : 'skipped',
     detail: [legal ? `Tipo: ${documentType}` : null, summary ? (summary.method === 'ia-local' ? `Resumo por IA (${summary.model})` : 'Resumo extrativo') : null].filter(Boolean).join(' · ') || 'Desativado',
   });
   check(hooks.signal);
@@ -228,7 +230,17 @@ export async function processFile(file: File, opts: ProcessOptions, hooks: Pipel
   } else {
     parts.push(body);
   }
-  const markdown = parts.join('\n\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  let markdown = parts.join('\n\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  const customWarnings: string[] = [];
+  let partial = false;
+  if (opts.mode === 'custom' && legal) {
+    const custom = buildCustomMarkdown(parseInstructions(opts.instructions ?? ''), {
+      blocks: optimized, legal, title, fileName: file.name, pageCount: doc.pageCount, documentType, includePageMarkers: opts.includePageMarkers,
+    });
+    markdown = custom.markdown;
+    partial = custom.partial;
+    customWarnings.push(...custom.warnings);
+  }
   onStep(6, { status: 'done', detail: `${report.duplicatesRemoved} duplicação(ões) comprovada(s) removida(s)` + (doc.repeatedMarginals.length ? ` · ${doc.repeatedMarginals.length} cabeçalho(s)/rodapé(s) repetido(s) tratados` : '') });
   check(hooks.signal);
 
@@ -236,7 +248,7 @@ export async function processFile(file: File, opts: ProcessOptions, hooks: Pipel
   onStep(7, { status: 'running', detail: 'Contando tokens (tokenizer local)' });
   const [originalTokens, finalTokens] = [await countTokens(plain), await countTokens(markdown)];
   // A integridade compara o texto extraído com o resultado (resumo/cabeçalho não contam como conteúdo).
-  const integrity = checkIntegrity(plain, body + '\n' + (legal && opts.mode === 'legal' ? legalHeaderMarkdown(legal) : ''));
+  const integrity = checkIntegrity(plain, opts.mode === 'custom' ? markdown : body + '\n' + (legal && opts.mode === 'legal' ? legalHeaderMarkdown(legal) : ''));
   const reductionPct = originalTokens ? Math.round(((originalTokens - finalTokens) / originalTokens) * 1000) / 10 : 0;
   const stats = {
     originalChars: plain.length,
@@ -244,13 +256,13 @@ export async function processFile(file: File, opts: ProcessOptions, hooks: Pipel
     originalTokens,
     finalTokens,
     reductionPct,
-    reductionCounted: integrity.ok && reductionPct > 0,
+    reductionCounted: integrity.ok && !partial && reductionPct > 0,
     tokenizer: TOKENIZER_LABEL,
   };
   onStep(7, { status: 'done', detail: `${originalTokens.toLocaleString('pt-BR')} → ${finalTokens.toLocaleString('pt-BR')} tokens (estimativa)` });
 
   onStep(8, { status: 'running' });
-  const warnings = [...doc.warnings];
+  const warnings = [...doc.warnings, ...customWarnings];
   if (summary?.note) warnings.push(summary.note);
   if (!integrity.ok) warnings.push(`Validação de integridade: ${integrity.missing.length} entidade(s) do original não encontrada(s) no resultado. A redução de tokens não foi contabilizada como ganho.`);
   const result: ProcessResult = {
@@ -272,6 +284,7 @@ export async function processFile(file: File, opts: ProcessOptions, hooks: Pipel
     legal,
     summary,
     warnings,
+    instructions: opts.mode === 'custom' ? opts.instructions : undefined,
   };
   onStep(8, { status: 'done', detail: 'Pronto para download' });
   return result;

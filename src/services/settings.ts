@@ -18,6 +18,9 @@ export interface Settings {
   /** Exclusão automática do histórico após N horas (0 = nunca). */
   autoDeleteHours: number;
   ocrAuthorized: boolean;
+  /** Modo Personalizado: última descrição e modelos salvos. */
+  customInstructions: string;
+  customTemplates: { name: string; text: string }[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,6 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   storeResultContent: false,
   autoDeleteHours: 24,
   ocrAuthorized: false,
+  customInstructions: '',
+  customTemplates: [],
 };
 
 const KEY = 'arandu.settings';

@@ -14,6 +14,7 @@ export function toJson(r: ProcessResult) {
     anexadoEm: r.attachedAt ? new Date(r.attachedAt).toISOString() : null,
     processadoEm: new Date(r.createdAt).toISOString(),
     modo: r.mode,
+    instrucoes: r.instructions ?? null,
     tipoDocumento: r.documentType,
     paginas: r.pageCount,
     paginasOcr: r.ocrPageCount,
@@ -38,7 +39,7 @@ export const downloadTxt = (r: ProcessResult) => downloadBlob(new Blob([markdown
 export const downloadJson = (r: ProcessResult) => downloadBlob(new Blob([JSON.stringify(toJson(r), null, 2)], { type: 'application/json' }), outputName(r.fileName, 'json'));
 
 /** Garante nomes únicos dentro do ZIP preservando o nome original. */
-function uniqueNames(results: ProcessResult[], ext: string): string[] {
+export function uniqueNames(results: ProcessResult[], ext: string): string[] {
   const used = new Map<string, number>();
   return results.map((r) => {
     const base = outputName(r.fileName, ext);

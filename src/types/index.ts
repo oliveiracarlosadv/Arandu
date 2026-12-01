@@ -36,7 +36,7 @@ export interface ExtractedDocument {
   title?: string;
 }
 
-export type ConversionMode = 'fidelity' | 'ai' | 'summary' | 'legal';
+export type ConversionMode = 'fidelity' | 'ai' | 'summary' | 'legal' | 'custom';
 export type OcrQuality = 'fast' | 'balanced' | 'high';
 export type HardwareProfile = 'economy' | 'balanced' | 'high';
 
@@ -47,6 +47,8 @@ export interface ProcessOptions {
   includePageMarkers: boolean;
   useAi: boolean;
   maxFileSizeMb: number;
+  /** Modo Personalizado: descrição de como o usuário quer o Markdown. */
+  instructions?: string;
 }
 
 export interface TokenStats {
@@ -140,6 +142,8 @@ export interface ProcessResult {
   legal?: LegalAnalysis;
   summary?: SummaryResult;
   warnings: string[];
+  /** Descrição usada no modo Personalizado. */
+  instructions?: string;
 }
 
 export const STEP_LABELS = [

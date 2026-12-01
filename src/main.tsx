@@ -22,6 +22,7 @@ configureQueue({
       includePageMarkers: s.includePageMarkers,
       useAi: s.useAi,
       maxFileSizeMb: s.maxFileSizeMb,
+      instructions: s.customInstructions,
     };
   },
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LogoMark } from '../components/Logo';
+import { CustomInstructions } from '../components/CustomInstructions';
 import { DropZone } from '../components/DropZone';
 import { JobList } from '../components/JobList';
 import { StatusIndicators } from '../components/StatusIndicators';
@@ -88,7 +89,7 @@ export function HomePage() {
 
       <section className="mt-6 card p-4 sm:p-5" aria-label="Opções de conversão">
         <div className="label mb-2.5">Modo de conversão <span className="normal-case tracking-normal font-normal text-ink-400">· confirmado a cada envio</span></div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" role="radiogroup" aria-label="Modo de conversão">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" role="radiogroup" aria-label="Modo de conversão">
           {MODES.map((m) => (
             <button
               key={m.value}
@@ -108,6 +109,7 @@ export function HomePage() {
             </button>
           ))}
         </div>
+        {s.mode === 'custom' && <CustomInstructions value={s.customInstructions} onChange={(v) => updateSettings({ customInstructions: v })} />}
         <div className="mt-4 grid gap-x-8 gap-y-1 border-t border-ink-100 pt-3 md:grid-cols-2 dark:border-white/[0.05]">
           <Toggle checked={s.legalAnalysis} onChange={(v) => updateSettings({ legalAnalysis: v })} label="Análise jurídica" description="Classifica o documento e extrai dados literais (processo, partes, pedidos, prazos…)." />
           <Toggle

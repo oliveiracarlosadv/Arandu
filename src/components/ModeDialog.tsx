@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Modal, Toggle, cx } from './ui';
+import { mergeWhenDone } from './MergeDialog';
+import { CustomInstructions } from './CustomInstructions';
+import { hasInstructions, parseInstructions } from '../modules/custom/instructions';
 import { MODES } from '../modules/batch/modes';
 import { enqueue } from '../modules/batch/queue';
 import { getSettings, updateSettings } from '../services/settings';
@@ -25,21 +28,30 @@ export function ModeDialogHost() {
   const [mode, setMode] = useState<ConversionMode>(getSettings().mode);
   const [legal, setLegal] = useState(getSettings().legalAnalysis);
 
+  const [text, setText] = useState('');
+  const [merge, setMerge] = useState(false);
+
   useEffect(() => {
     open = (r) => {
       const s = getSettings();
       setMode(s.mode);
       setLegal(s.legalAnalysis);
+      setText(s.customInstructions);
+      setMerge(false);
       setReq(r);
     };
     return () => { open = null; };
   }, []);
 
   if (!req) return null;
+  const needsLegal = mode === 'legal' || mode === 'custom';
+  const blocked = mode === 'custom' && !hasInstructions(parseInstructions(text));
   const close = (ids: string[]) => { req.resolve(ids); setReq(null); };
   const confirm = () => {
-    updateSettings({ mode, legalAnalysis: legal }); // lembra a escolha para a próxima vez
-    close(enqueue(req.files, { mode, legalAnalysis: legal }));
+    updateSettings({ mode, legalAnalysis: legal, customInstructions: text }); // lembra a escolha para a próxima vez
+    const ids = enqueue(req.files, { mode, legalAnalysis: needsLegal || legal, instructions: text });
+    if (merge) mergeWhenDone(ids);
+    close(ids);
   };
   const total = req.files.reduce((a, f) => a + f.size, 0);
 
@@ -51,7 +63,7 @@ export function ModeDialogHost() {
       footer={
         <>
           <Button variant="ghost" onClick={() => close([])}>Cancelar</Button>
-          <Button variant="primary" onClick={confirm} autoFocus>
+          <Button variant="primary" onClick={confirm} disabled={blocked} autoFocus>
             Converter {req.files.length > 1 ? `${req.files.length} arquivos` : 'arquivo'}
           </Button>
         </>
@@ -81,8 +93,10 @@ export function ModeDialogHost() {
           </button>
         ))}
       </div>
+      {mode === 'custom' && <CustomInstructions value={text} onChange={setText} />}
       <div className="mt-3 border-t border-ink-100 pt-2 dark:border-white/[0.06]">
-        <Toggle checked={legal || mode === 'legal'} disabled={mode === 'legal'} onChange={setLegal} label="Análise jurídica" description="Classifica o documento e extrai processo, partes, pedidos e prazos." />
+        <Toggle checked={legal || needsLegal} disabled={needsLegal} onChange={setLegal} label="Análise jurídica" description="Classifica o documento e extrai processo, partes, pedidos e prazos." />
+        {req.files.length > 1 && <Toggle checked={merge} onChange={setMerge} label="Juntar tudo em um único MD" description="Ao terminar, você confere a ordem e baixa um MD único ou um ZIP." />}
       </div>
     </Modal>
   );

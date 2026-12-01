@@ -103,13 +103,13 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
       ref={ref}
       onClose={onClose}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
-      className="m-auto w-[min(520px,calc(100vw-2rem))] rounded-2xl border border-ink-200 bg-white p-0 text-ink-900 shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px] dark:border-white/10 dark:bg-ink-900 dark:text-ink-100"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(520px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-ink-200 bg-white p-0 text-ink-900 shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px] dark:border-white/10 dark:bg-ink-900 dark:text-ink-100"
     >
       {open && (
-        <div className="p-6">
-          <h2 className="text-base font-semibold">{title}</h2>
-          <div className="mt-3 text-sm text-ink-600 dark:text-ink-300">{children}</div>
-          {footer && <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div>}
+        <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
+          <h2 className="px-6 pt-6 text-base font-semibold">{title}</h2>
+          <div className="scroll-thin mt-3 min-h-0 overflow-y-auto px-6 pb-4 text-sm text-ink-600 dark:text-ink-300">{children}</div>
+          {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-ink-100 px-6 py-4 dark:border-white/[0.06]">{footer}</div>}
         </div>
       )}
     </dialog>

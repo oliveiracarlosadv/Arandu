@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Icon, Modal, PageHeader } from '../components/ui';
 import { MarkdownPreview } from '../components/MarkdownPreview';
+import { openMerge } from '../components/MergeDialog';
 import { DropZone } from '../components/DropZone';
 import { JobList } from '../components/JobList';
 import { navigate } from '../hooks/useAppState';
@@ -134,6 +135,7 @@ function CaseDetail({ caseId }: { caseId: string }) {
             <Button onClick={() => setEditing(true)}><Icon name="edit" size={14} /> Editar</Button>
             <Button onClick={() => setView({ title: 'Índice consolidado', md: caseIndexMarkdown(c, docs, names) })} disabled={!docs.length}>Índice</Button>
             <Button onClick={() => setView({ title: 'Resumo cronológico', md: buildChronology(docs, names) })} disabled={!docs.length}><Icon name="clock" size={14} /> Cronologia</Button>
+            <Button onClick={() => openMerge(shown.map((d) => d.result))} disabled={!shown.length}>Juntar em um MD</Button>
             <Button variant="primary" onClick={() => exportCaseZip(c, docs)} disabled={!docs.length}><Icon name="zip" size={14} /> Exportar ZIP</Button>
           </>
         }

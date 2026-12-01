@@ -4,6 +4,7 @@ import { cancelJob, clearFinished, removeJob, retryJob, stopAll, useJobs } from 
 import { downloadMarkdown, downloadZip } from '../modules/batch/exporters';
 import { navigate } from '../hooks/useAppState';
 import { fmtBytes, fmtDateTime, fmtDuration, fmtInt } from '../utils/format';
+import { openMerge } from './MergeDialog';
 import { Badge, Button, Icon, ProgressBar, cx } from './ui';
 
 function jobProgress(j: Job): number {
@@ -111,7 +112,8 @@ export function JobList({ onlyIds }: { onlyIds?: Set<string> } = {}) {
         </h2>
         <div className="flex flex-wrap gap-1.5">
           {active && <Button size="sm" variant="danger" onClick={stopAll}><Icon name="stop" size={13} /> Interromper fila</Button>}
-          {done.length > 1 && <Button size="sm" onClick={() => downloadZip(done.map((j) => j.result!))}><Icon name="zip" size={14} /> Baixar todos (ZIP + índice)</Button>}
+          {done.length > 1 && <Button size="sm" variant="primary" onClick={() => openMerge(done.map((j) => j.result!))}><Icon name="file" size={14} /> Juntar em um MD</Button>}
+          {done.length > 1 && <Button size="sm" onClick={() => downloadZip(done.map((j) => j.result!))}><Icon name="zip" size={14} /> Baixar separados (ZIP)</Button>}
           {!active && <Button size="sm" variant="ghost" onClick={clearFinished}>Limpar lista</Button>}
         </div>
       </div>

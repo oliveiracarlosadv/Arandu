@@ -217,7 +217,7 @@ export default function ResultPage({ id }: { id?: string }) {
           label="Redução estimada"
           accent={s.reductionCounted}
           value={s.reductionCounted ? `${s.reductionPct}%` : s.reductionPct <= 0 ? `${s.reductionPct}%` : '—'}
-          hint={!r.integrity.ok ? 'não contabilizada (integridade)' : s.reductionPct <= 0 ? 'resultado inclui seções extras' : 'sem perda detectada'}
+          hint={!r.integrity.ok ? 'não contabilizada (integridade)' : s.reductionPct <= 0 ? 'resultado inclui seções extras' : !s.reductionCounted ? 'não contabilizada (conteúdo parcial)' : 'sem perda detectada'}
         />
       </div>
       <p className="mt-2 text-[11.5px] text-ink-400">

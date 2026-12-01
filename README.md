@@ -39,7 +39,9 @@ O **ARANDU** (do guarani, *conhecimento, sabedoria*) é um aplicativo web instal
 | DOCX, ODT, RTF, TXT | ✅ |
 | Imagens PNG, JPG, WEBP, TIFF (multipágina) com OCR em português | ✅ |
 | Qualidade de OCR: rápida, equilibrada, alta precisão (contraste, binarização Otsu, correção de orientação) | ✅ |
-| 4 modos: Fidelidade máxima · Otimizado para IA · Resumo inteligente · Jurídico estruturado | ✅ |
+| 5 modos: Fidelidade máxima · Otimizado para IA · Resumo inteligente · Jurídico estruturado · Personalizado | ✅ |
+| Modo Personalizado: o usuário descreve a estrutura e a organização do MD (regras locais, sem IA), com prévia e modelos salvos | ✅ |
+| Juntar vários documentos em um MD único, com exportação em um único ZIP | ✅ |
 | Métricas: caracteres, tokens estimados (o200k_base), redução, tempo, páginas, método, páginas com OCR | ✅ |
 | Pré-visualização, edição, comparação bruto × otimizado | ✅ |
 | Exportação: Markdown, TXT, JSON estruturado, ZIP do lote com índice | ✅ |

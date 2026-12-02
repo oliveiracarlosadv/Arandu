@@ -4,6 +4,7 @@ import { getJobs, updateJobMarkdown, useJobs } from '../modules/batch/queue';
 import { downloadJson, downloadMarkdown, downloadTxt } from '../modules/batch/exporters';
 import { methodLabel } from '../modules/batch/pipeline';
 import { listHistory } from '../services/history';
+import { exportPdf } from '../modules/export/pdf';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 import { Badge, Button, Icon, Modal, Segmented, Stat, cx } from '../components/ui';
 import { navigate } from '../hooks/useAppState';
@@ -202,6 +203,7 @@ export default function ResultPage({ id }: { id?: string }) {
           </Button>
           <Button onClick={() => downloadTxt(r)}>TXT</Button>
           <Button onClick={() => downloadJson(r)}>JSON estruturado</Button>
+          <Button onClick={() => exportPdf(r.markdown, r.fileName.replace(/\.[^.]+$/, ''))}><Icon name="printer" size={14} /> PDF</Button>
           <Button onClick={() => setWsOpen(true)}><Icon name="scale" size={14} /> Workspace</Button>
           <Button variant="ghost" onClick={() => navigate('/')}><Icon name="plus" size={14} /> Processar outro</Button>
         </div>

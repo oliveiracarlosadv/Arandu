@@ -45,12 +45,14 @@ export function ModeDialogHost() {
 
   if (!req) return null;
   const needsLegal = mode === 'legal' || mode === 'custom';
-  const blocked = mode === 'custom' && !hasInstructions(parseInstructions(text));
+  const spec = mode === 'custom' ? parseInstructions(text) : undefined;
+  const blocked = mode === 'custom' && (!text.trim() || !hasInstructions(spec!));
+  const wantsConfronto = !!spec?.compare && req.files.length > 1;
   const close = (ids: string[]) => { req.resolve(ids); setReq(null); };
   const confirm = () => {
     updateSettings({ mode, legalAnalysis: legal, customInstructions: text }); // lembra a escolha para a próxima vez
     const ids = enqueue(req.files, { mode, legalAnalysis: needsLegal || legal, instructions: text });
-    if (merge) mergeWhenDone(ids);
+    if (merge || wantsConfronto) mergeWhenDone(ids);
     close(ids);
   };
   const total = req.files.reduce((a, f) => a + f.size, 0);
@@ -96,7 +98,7 @@ export function ModeDialogHost() {
       {mode === 'custom' && <CustomInstructions value={text} onChange={setText} />}
       <div className="mt-3 border-t border-ink-100 pt-2 dark:border-white/[0.06]">
         <Toggle checked={legal || needsLegal} disabled={needsLegal} onChange={setLegal} label="Análise jurídica" description="Classifica o documento e extrai processo, partes, pedidos e prazos." />
-        {req.files.length > 1 && <Toggle checked={merge} onChange={setMerge} label="Juntar tudo em um único MD" description="Ao terminar, você confere a ordem e baixa um MD único ou um ZIP." />}
+        {req.files.length > 1 && <Toggle checked={merge || wantsConfronto} disabled={wantsConfronto} onChange={setMerge} label="Juntar tudo em um único MD" description={wantsConfronto ? 'Necessário para o confronto entre as peças: ao terminar, você confere e baixa o MD único.' : 'Ao terminar, você confere a ordem e baixa um MD único ou um ZIP.'} />}
       </div>
     </Modal>
   );

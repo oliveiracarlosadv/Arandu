@@ -53,15 +53,18 @@ export interface Classification {
 
 export function classifyLegal(text: string): Classification {
   const head = text.slice(0, 1500);
+  const firstLine = text.split('\n').map((l) => l.trim()).find((l) => l.length > 2)?.slice(0, 120) ?? '';
   const body = text.slice(0, 60000);
-  const ranking: { type: LegalType; score: number; ev: string[]; strong: number }[] = [];
+  const ranking: { type: LegalType; score: number; ev: string[]; strong: number; head: boolean }[] = [];
   for (const r of RULES) {
     let score = 0;
     let strong = 0;
+    let inHead = false;
     const ev: string[] = [];
     for (const re of r.strong) {
       const mh = head.match(re);
-      if (mh) { score += 6; strong++; ev.push(mh[0].trim().slice(0, 60)); continue; }
+      // Título na abertura (1ª linha não vazia) pesa mais: "RÉPLICA" vence "…à contestação".
+      if (mh) { score += 6 + (re.test(firstLine) ? 4 : 0); strong++; inHead = true; ev.push(mh[0].trim().slice(0, 60)); continue; }
       const mb = body.match(re);
       if (mb) { score += 2.5; strong++; ev.push(mb[0].trim().slice(0, 60)); }
     }
@@ -70,13 +73,14 @@ export function classifyLegal(text: string): Classification {
       if (all) { score += Math.min(3, all.length); if (ev.length < 6) ev.push(all[0].trim().slice(0, 40)); }
     }
     // Sem nenhuma evidência forte, vocabulário genérico não basta para atribuir o tipo.
-    ranking.push({ type: r.type, score: strong ? score : Math.min(score, 3), ev, strong });
+    ranking.push({ type: r.type, score: strong ? score : Math.min(score, 3), ev, strong, head: inHead });
   }
   ranking.sort((a, b) => b.score - a.score);
   const markers = new Set((body.match(JURIDICAL_MARKERS) ?? []).map((m) => m.toLowerCase())).size;
   const top = ranking[0];
   const second = ranking[1]?.score ?? 0;
-  const isLegal = (markers >= 4 && top.strong > 0) || top.score >= 8;
+  // Título forte no início (ex.: "RÉPLICA", "CONTESTAÇÃO") identifica a peça mesmo em textos curtos.
+  const isLegal = (markers >= 4 && top.strong > 0) || top.score >= 8 || (top.head && markers >= 1);
   if (!isLegal || top.score < 4 || !top.strong) {
     return { type: null, confidence: 0, evidence: [], isLegal, ranking: ranking.slice(0, 5).map(({ type, score }) => ({ type, score })) };
   }

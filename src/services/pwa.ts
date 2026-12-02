@@ -1,6 +1,7 @@
 // Registro do Service Worker (vite-plugin-pwa) e instalação do PWA.
 
 import { useSyncExternalStore } from 'react';
+import { getJobs } from '../modules/batch/queue';
 
 interface PwaState {
   needRefresh: boolean;
@@ -40,9 +41,20 @@ export async function initPwa() {
     const { registerSW } = await import('virtual:pwa-register');
     updateSW = registerSW({
       immediate: true,
-      onNeedRefresh: () => set({ needRefresh: true }),
+      onNeedRefresh: () => {
+        // Sem documentos na fila nem resultados abertos, atualiza sozinho (nada se perde).
+        if (!getJobs().length) { void updateSW?.(true); return; }
+        set({ needRefresh: true });
+      },
       onOfflineReady: () => set({ offlineReady: true, swActive: true }),
-      onRegisteredSW: (_url, reg) => set({ swActive: !!reg?.active || !!navigator.serviceWorker.controller }),
+      onRegisteredSW: (_url, reg) => {
+        set({ swActive: !!reg?.active || !!navigator.serviceWorker.controller });
+        // Procura nova versão periodicamente e ao voltar para o app.
+        if (reg) {
+          setInterval(() => void reg.update(), 60 * 60 * 1000);
+          addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void reg.update(); });
+        }
+      },
     });
     if (navigator.serviceWorker?.controller) set({ swActive: true });
     navigator.serviceWorker?.ready.then(() => set({ swActive: true })).catch(() => undefined);

@@ -3,7 +3,7 @@
 
 export type FieldKey =
   | 'identificacao' | 'tribunal' | 'partes' | 'advogados' | 'datas' | 'pedidos' | 'fundamentos' | 'leis' | 'jurisprudencia'
-  | 'valores' | 'obrigacoes' | 'prazos' | 'resultado' | 'resumo' | 'cronologia' | 'integral';
+  | 'valores' | 'obrigacoes' | 'prazos' | 'resultado' | 'resumo' | 'cronologia' | 'integral' | 'contestacao' | 'replica';
 export type SectionFormat = 'lista' | 'tabela';
 export type BoldTarget = 'valores' | 'datas' | 'leis' | 'processo' | 'prazos' | 'partes';
 
@@ -27,6 +27,10 @@ export interface CustomSpec {
   bold: BoldTarget[];
   globalFormat?: SectionFormat;
   ignored: { text: string; reason: string }[];
+  /** Confronto pedido a pedido entre petição, contestação e réplica. */
+  compare: boolean;
+  /** Nada específico foi reconhecido: usa a estrutura padrão. */
+  fallback: boolean;
 }
 
 /** Minúsculas sem acento, preservando o comprimento (índices equivalem aos do texto original). */
@@ -41,6 +45,8 @@ const FIELDS: { key: FieldKey; label: string; aliases: string[] }[] = [
   { key: 'partes', label: 'Partes', aliases: ['partes', 'autor e reu', 'partes envolvidas', 'qualificacao das partes', 'nomes das partes', 'autor', 'reu'] },
   { key: 'advogados', label: 'Advogados', aliases: ['advogados', 'advogado', 'procuradores', 'oab'] },
   { key: 'pedidos', label: 'Pedidos', aliases: ['pedidos', 'requerimentos'] },
+  { key: 'contestacao', label: 'Contestação', aliases: ['contestacao', 'defesa'] },
+  { key: 'replica', label: 'Réplica', aliases: ['replica', 'impugnacao a contestacao'] },
   { key: 'leis', label: 'Dispositivos legais citados', aliases: ['dispositivos legais', 'legislacao', 'base legal', 'leis', 'leis citadas', 'artigos', 'artigos citados', 'artigos de lei'] },
   { key: 'jurisprudencia', label: 'Jurisprudência citada', aliases: ['jurisprudencia', 'jurisprudencias', 'precedentes', 'sumulas'] },
   { key: 'fundamentos', label: 'Fundamentos', aliases: ['fundamentos', 'fundamentos juridicos', 'fundamentacao'] },
@@ -58,7 +64,7 @@ const containedField = (n: string) => ALIASES.find((x) => new RegExp(`(^|\\s)${x
 
 const LEAD = /^(?:quero(?: que)?|gostaria(?: de| que)?|desejo|preciso(?: de| que)?|por favor|inclu\w+|coloc\w+|coloqu\w+|adicion\w+|mostr\w+|apresent\w+|organiz\w+|estrutur\w*|separ\w+|divid\w+|comec\w+|inici\w+|termin\w+|finaliz\w+|primeiro|segundo|depois|em seguida|por fim|por ultimo|entao|tambem|no inicio|no final|ao final|no fim|apenas|somente|so|ordem|sequencia|secao|secoes|o md|o markdown|o documento|o arquivo|lista de|lista com|uma lista|tabela de|tabela com|uma tabela|que|tenha|contenha|seja|com|em|por|de|das|dos|da|do|as|os|a|o|uma|um|e)(?=\s|$)[\s:]*/;
 const TAIL = /[\s,]*(?:(?:em|como|no formato de|na forma de|formato)\s+)?(?:forma de\s+)?(?:uma?\s+)?(?:tabelas?|listas?|topicos|bullets?)$|[\s]+(?:no inicio|no final|ao final|no fim|primeiro|depois)$|[\s.:;,]+$/;
-const NEEDS_AI = /\b(tom\b|estilo|escrev\w+ como|traduz\w*|reescrev\w*|parafrase\w*|opin\w+|analis[ae]r?\b|avali\w+|explique|explicar|linguagem (?:simples|clara|acessivel)|com (?:suas|outras) palavras|compar[ea]r?|suger\w+|conclua|argument\w+)/;
+const NEEDS_AI = /\b(tom (formal|informal|divertido|leve|serio)|escrev\w+ como|traduz\w*|reescrev\w*|parafrase\w*|opin\w+|linguagem (?:simples|clara|acessivel)|com (?:suas|outras) palavras|de forma (criativa|persuasiva)|suger\w+ (uma|um|teses?|estrategia)|parecer)/;
 const BOLD = /\b(negrito|destac\w+|destaqu\w+|realc\w+)\b/;
 const EXCLUDE = /^(?:sem|nao (?:quero|inclu\w+|coloc\w+|coloqu\w+|mostr\w+|list\w+)|remov\w+|exclu\w+|retir\w+|omit\w+|elimin\w+|tire|tirar)\s+/;
 const BOLD_TARGETS: [BoldTarget, RegExp][] = [
@@ -84,7 +90,7 @@ function strip(raw: string): { raw: string; n: string } {
 }
 
 export function parseInstructions(text: string): CustomSpec {
-  const spec: CustomSpec = { sections: [], excluded: [], only: false, numbered: false, toc: false, yaml: false, hideSource: false, bold: [], ignored: [] };
+  const spec: CustomSpec = { sections: [], excluded: [], only: false, numbered: false, toc: false, yaml: false, hideSource: false, bold: [], ignored: [], compare: false, fallback: false };
   const addSection = (label: string, field?: FieldKey, format?: SectionFormat) => {
     const l = label.charAt(0).toUpperCase() + label.slice(1);
     const same = spec.sections.find((s) => fold(s.label) === fold(l));
@@ -164,7 +170,7 @@ export function parseInstructions(text: string): CustomSpec {
         understood = true;
       }
     }
-    if (!understood && !NEEDS_AI.test(n)) ignore(sentence, 'nenhum assunto ou formato reconhecido nesta frase');
+    void understood; // frases sem assunto (ex.: "estruturado dessa forma") são apenas contexto
   };
 
   for (const line of text.split('\n')) {
@@ -233,6 +239,13 @@ export function parseInstructions(text: string): CustomSpec {
       }
     }
   }
+  const nt = fold(text);
+  const has = (f: FieldKey) => spec.sections.some((x) => x.field === f);
+  spec.compare = has('pedidos') && (has('contestacao') || has('replica')) || (has('pedidos') && /\b(pedido a pedido|para cada pedido|cada pedido|confront\w*|lado a lado|compar\w+)\b/.test(nt));
+  if (!spec.sections.length && text.trim() && !describeFlags(spec)) {
+    spec.fallback = true;
+    for (const f of ['identificacao', 'partes', 'pedidos', 'resultado'] as FieldKey[]) spec.sections.push({ label: fieldLabel(f), field: f });
+  }
   const ex = [...new Set(spec.excluded)].map(fold);
   spec.excluded = [...new Set(spec.excluded)];
   spec.sections = spec.sections.filter((s) => !ex.includes(fold(s.label)) && !(s.field && ex.some((e) => exactField(e) === s.field)));
@@ -247,6 +260,8 @@ const CONCEPTS: { field?: FieldKey; label: string; re: RegExp }[] = [
   { field: 'identificacao', label: 'Identificação', re: /\bnumero do processo\b|\bdados do processo\b|\bidentifica\w*|\btipo de (documento|peca)\b|\bqual (e o )?(documento|processo)\b/ },
   { field: 'tribunal', label: 'Tribunal e órgão julgador', re: /\btribuna\w*|\bvara\b|\bcomarca\b|\borgao julgador\b|\bonde (tramita|corre|esta) o processo\b|\bqual (justica|juizo)\b/ },
   { field: 'advogados', label: 'Advogados', re: /\badvogad\w*|\boab\b|\bprocurador\w*/ },
+  { field: 'replica', label: 'Réplica', re: /\breplica\b|\bimpugnac\w+ (a|da|de) (contestacao|defesa)\b|\bmanifestac\w+ sobre a (contestacao|defesa)\b|\bo que o (reclamante|autor|requerente|cliente|trabalhador) (falou|disse|respondeu|rebateu|alegou|argumentou|contestou)\b(?: (?:sobre|da|de|do|a respeito d\w+|quanto a)\b[^,.;]*)?|\bresposta (a|da) (contestacao|defesa)\b/ },
+  { field: 'contestacao', label: 'Contestação', re: /\bcontesta(cao|coes|do|da|ram|ou)\b|\bdefesa\b|\bo que (a empresa|o reu|a re|a reclamada|o reclamado|a requerida|o requerido|a parte contraria|o banco|o empregador) (alegou|alega|disse|respondeu|contestou|argumentou|sustentou|rebateu|negou)\b|\balegac\w+ (da|de|do) (empresa|reclamada|reu|re|requerida|banco|empregador)\b|\b(empresa|reclamada|requerida) (alegou|alega|negou|contestou)\b/ },
   { field: 'pedidos', label: 'Pedidos', re: /\bpedid\w*|\brequer\w*|\breivindica\w*|\bo que (ele|ela|o autor|a autora|o reclamante|a reclamante|a parte|o cliente|se) (pede|pediu|quer|requer|requereu|solicita|solicitou)\b|\bo que (esta sendo|foi) (pedido|solicitado)\b/ },
   { field: 'resultado', label: 'Resultado da decisão', re: /\bo que (o|a) (juiz|juiza|juizo|tribunal|magistrad[oa]|desembargador\w*|relator\w*|turma|camara) (decidiu|resolveu|determinou|julgou|mandou|concedeu)\b|\bresultado\b|\bdecis(ao|oes)\b|\bdispositivo\b|\bquem ganhou\b|\b(ganhou|venceu) ou perdeu\b|\bdesfecho\b|\bcomo (terminou|acabou)\b|\bfoi julgad\w+\b/ },
   { field: 'fundamentos', label: 'Fundamentos', re: /\bfundament\w*|\bmotiv(o|os|acao)\b|\brazoes\b|\bjustificativa\b|\bpor que (o juiz |a juiza |o tribunal )?(decidiu|julgou|negou|concedeu)\b|\bargumentos?\b/ },
@@ -257,7 +272,7 @@ const CONCEPTS: { field?: FieldKey; label: string; re: RegExp }[] = [
   { field: 'obrigacoes', label: 'Obrigações', re: /\bobriga(cao|coes|do|da|dos|das)\b|\bo que (cada (um|uma|parte)|a empresa|o reu|a re|o autor|o contratante|a contratada) (tem que|tem de|deve|precisa) (fazer|pagar|cumprir)\b|\bresponsabilidades\b|\bdeveres\b/ },
   { field: 'datas', label: 'Datas', re: /\bdatas?\b|\bquando (aconteceu|ocorreu|foi)\b|\bem que data\b/ },
   { label: 'Fatos', re: /\bfatos\b|\bo que aconteceu\b|\bhistoria (do caso|do processo)?\b|\bcomo tudo comecou\b|\bo caso\b(?! d)/ },
-  { field: 'partes', label: 'Partes', re: /\bpartes\b|\bquem (processou|processa|esta processando|move|moveu|ajuizou|entrou)\b[^,;]*?\bquem\b|\bquem (sao|e) (o |a |os |as )?(autor\w*|reu|re|partes|envolvidos)\b|\bautor(a|es|as)?\b|\breu\b|\breclamad[oa]s?\b|\breclamantes?\b|\brequerentes?\b|\brequerid[oa]s?\b|\benvolvidos\b|\bcontratantes?\b|\bcontratad[oa]s?\b/ },
+  { field: 'partes', label: 'Partes', re: /\bpartes\b|\bquem (processou|processa|esta processando|move|moveu|ajuizou|entrou)\b[^,;]*?\bquem\b|\bquem (sao|e) (o |a |os |as )?(autor\w*|reu|re|partes|envolvidos)\b|\bautor(a|es|as)?\b(?! (pede|pediu|quer|requer|alega|disse|falou|respondeu))|\breu\b|\breclamad[oa]s?\b(?! (alega|alegou|disse|negou))|\breclamantes?\b(?! (pede|pediu|quer|requer|falou|disse|respondeu|rebateu|alegou))|\brequerentes?\b|\brequerid[oa]s?\b|\benvolvidos\b|\bcontratantes?\b|\bcontratad[oa]s?\b/ },
 ];
 const NEGATION = /(?:\bsem|\bnao (?:precisa|precisamos|quero|queremos|inclua|incluir|coloque|colocar|mostre|mostrar|traga|trazer|ponha|por)(?: de| do| da| dos| das| o| a| os| as)?|\bdispens\w*|\bexceto|\bmenos|\btirando|\btire|\bretire|\bremova|\bexclua|\bomita|\bdeixe de fora)\s+(?:\S+\s+){0,3}$/;
 
@@ -288,8 +303,14 @@ function addsOnlyFormat(rest: string) {
 }
 
 /** Frases curtas com o que foi entendido, para a prévia. */
+function describeFlags(s: CustomSpec): boolean {
+  return !!(s.title || s.numbered || s.toc || s.yaml || s.hideSource || s.pageRefs !== undefined || s.bold.length || s.excluded.length || s.globalFormat);
+}
+
 export function describeSpec(s: CustomSpec): string[] {
   const out: string[] = [];
+  if (s.fallback) out.push('Não identifiquei assuntos específicos; será usada a estrutura padrão abaixo');
+  if (s.compare) out.push('Confronto pedido a pedido: o que foi pedido × o que a outra parte alegou × o que foi respondido na réplica');
   if (s.title) out.push(`Título: ${s.title}`);
   s.sections.forEach((x, i) => out.push(`${i + 1}ª seção: ${x.label}${x.format ? ` (${x.format})` : ''}`));
   if (s.globalFormat) out.push(s.globalFormat === 'tabela' ? 'Seções em tabela' : 'Seções em lista');

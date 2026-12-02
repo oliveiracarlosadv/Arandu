@@ -13,6 +13,7 @@ const ModelsPage = lazy(() => import('./pages/ModelsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 
 export function App() {
   const route = useRoute();
@@ -24,6 +25,7 @@ export function App() {
     case 'settings': page = <SettingsPage />; break;
     case 'privacy': page = <PrivacyPage />; break;
     case 'about': page = <AboutPage />; break;
+    case 'profile': page = <ProfilePage />; break;
     default: page = <HomePage />;
   }
   return (

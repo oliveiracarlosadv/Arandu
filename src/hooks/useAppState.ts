@@ -6,11 +6,11 @@ import { aiState, subscribeAi, type AiState } from '../modules/ai/aiService';
 import { ocrAssetsStatus } from '../modules/ocr/ocrAssets';
 
 // ---------- Rota ----------
-export type Route = { page: 'home' | 'result' | 'workspace' | 'models' | 'settings' | 'privacy' | 'about'; param?: string };
+export type Route = { page: 'home' | 'result' | 'workspace' | 'models' | 'settings' | 'privacy' | 'about' | 'profile'; param?: string };
 
 function parseHash(): Route {
   const [, page = '', param] = location.hash.replace(/^#/, '').split('/');
-  const map: Record<string, Route['page']> = { '': 'home', resultado: 'result', workspace: 'workspace', modelos: 'models', configuracoes: 'settings', privacidade: 'privacy', sobre: 'about' };
+  const map: Record<string, Route['page']> = { '': 'home', resultado: 'result', workspace: 'workspace', modelos: 'models', configuracoes: 'settings', privacidade: 'privacy', sobre: 'about', perfil: 'profile' };
   return { page: map[page] ?? 'home', param: param ? decodeURIComponent(param) : undefined };
 }
 

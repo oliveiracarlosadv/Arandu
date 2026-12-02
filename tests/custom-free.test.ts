@@ -28,8 +28,10 @@ describe('Descrição em texto livre', () => {
     expect(v.sec).toEqual(['Resumo', 'Resultado da decisão']);
     expect(v.ignored.length).toBe(1);
   });
-  it('frase sem nada aproveitável é avisada', () => {
-    expect(view('Faça ficar bonito.').ignored).toEqual(['Faça ficar bonito']);
+  it('frase vaga não gera aviso: usa a estrutura padrão', () => {
+    const s = parseInstructions('Faça ficar bonito.');
+    expect(s.ignored).toEqual([]);
+    expect(s.fallback).toBe(true);
   });
   it('título entre aspas e numeração', () => {
     const s = parseInstructions('Chame de "Ficha do caso Silva" e numere tudo. Inclua as partes.');

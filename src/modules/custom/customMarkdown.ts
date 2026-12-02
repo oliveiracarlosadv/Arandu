@@ -8,6 +8,7 @@ import { NOT_FOUND } from '../legal/legalMarkdown';
 import { PATTERNS } from '../legal/patterns';
 import { renderMarkdown } from '../markdown/renderer';
 import { escapeTableCell } from '../../utils/text';
+import { buildConfronto, paragraphsFromBlocks } from './confronto';
 import { fold, type BoldTarget, type CustomSection, type CustomSpec, type SectionFormat } from './instructions';
 
 export interface CustomInput {
@@ -28,6 +29,8 @@ const HEADING_SYNONYMS: Record<string, string[]> = {
   fundamentos: ['fundamentos', 'fundamentacao', 'direito', 'merito', 'razoes de decidir'],
   'resultado decisao': ['dispositivo', 'conclusao', 'decisao', 'acordao'],
   pedidos: ['pedidos', 'pedido', 'requerimentos', 'requerimento'],
+  contestacao: ['contestacao', 'defesa', 'resposta reu'],
+  replica: ['replica', 'impugnacao contestacao', 'manifestacao sobre contestacao', 'manifestacao sobre defesa'],
 };
 
 /** Índices [início, fim) das seções do documento cujo título corresponde ao nome pedido (ou a um sinônimo). */
@@ -170,9 +173,40 @@ export function buildCustomMarkdown(spec: CustomSpec, input: CustomInput): { mar
     renderMarkdown(b.map((x) => (x.kind === 'heading' ? { ...x, level: Math.min(6, x.level + by) as 1 } : x)), { mode: 'fidelity', includePageMarkers: withMarkers }).trim();
   const full = () => render(reformat(blocks, spec.sections.length ? undefined : spec.globalFormat), spec.sections.length ? 1 : 0, markers) || NOT_FOUND;
 
+  // Peças: o documento inteiro é a peça pedida (arquivo da contestação) ou um trecho dele (PDF do processo).
+  const docType = fold(input.documentType);
+  const pieceBlocks = (field: 'contestacao' | 'replica'): Block[] => {
+    if (docType.startsWith(field)) return blocks;
+    return headingRanges(blocks, field === 'contestacao' ? 'Contestação' : 'Réplica').flatMap(([a, z]) => blocks.slice(a + 1, z));
+  };
+  const isPeticao = docType.startsWith('peticao') || input.legal.requests.length > 0;
+  let confronto: string | undefined;
+  if (spec.compare && isPeticao) {
+    const defesa = paragraphsFromBlocks(pieceBlocks('contestacao'));
+    const replica = paragraphsFromBlocks(pieceBlocks('replica'));
+    // No mesmo arquivo há petição e ao menos uma das respostas (ex.: PDF integral do processo).
+    if (!docType.startsWith('contestacao') && !docType.startsWith('replica') && (defesa.length || replica.length)) {
+      confronto = buildConfronto({ requests: input.legal.requests, defesa, replica, format: spec.sections.find((x) => x.field === 'pedidos')?.format ?? spec.globalFormat, pages });
+    }
+  }
+
   const missing: string[] = [];
-  const sections: { label: string; body: string }[] = spec.sections.map((s) => {
+  const sections: { label: string; body: string }[] = spec.sections.flatMap((s): { label: string; body: string }[] => {
     const format = s.format ?? spec.globalFormat;
+    if (s.field === 'contestacao' || s.field === 'replica') {
+      const own = pieceBlocks(s.field);
+      if (own.some((b) => b.kind !== 'pagebreak')) return [{ label: s.label, body: render(reformat(own, format), docType.startsWith(s.field) ? 2 : 1, false) }];
+      if (spec.compare) return []; // no confronto entre arquivos, cada peça aparece no seu próprio arquivo
+      missing.push(s.label);
+      return [{ label: s.label, body: NOT_FOUND }];
+    }
+    // Arquivo da contestação/réplica: não repete "Pedidos" (vêm da petição, em outro arquivo).
+    if (spec.compare && s.field === 'pedidos' && !isPeticao) return [];
+    return [sectionOf(s, format)];
+  });
+  if (confronto) sections.unshift({ label: '', body: confronto });
+
+  function sectionOf(s: CustomSection, format: SectionFormat | undefined): { label: string; body: string } {
     if (s.field === 'integral') return { label: s.label, body: full() };
     if (s.field === 'resumo') return { label: s.label, body: `> Frases literais selecionadas do documento (sem IA).\n\n${extractiveSummary(blocks).replace(/ _\(p\. \d+\)_/g, (m) => (pages ? m : ''))}` };
     const ranges = headingRanges(blocks, s.label);
@@ -182,13 +216,14 @@ export function buildCustomMarkdown(spec: CustomSpec, input: CustomInput): { mar
     if (f.items.length) return { label: s.label, body: formatItems(f.items, format, !!f.pairs, pages) };
     missing.push(s.label);
     return { label: s.label, body: NOT_FOUND };
-  });
+  }
   if (missing.length) warnings.push(`Seções pedidas e não identificadas no documento: ${missing.join(', ')}.`);
   const partial = (spec.only && sections.length > 0 && !spec.sections.some((s) => s.field === 'integral')) || removed.length > 0;
   if (spec.only && sections.length && partial) warnings.push('Resultado parcial: contém só as seções pedidas, sem o conteúdo integral do documento.');
   if (sections.length && !spec.only && !spec.sections.some((s) => s.field === 'integral')) sections.push({ label: 'Conteúdo original extraído', body: full() });
 
   const heading = (l: string, i: number) => (spec.numbered ? `${i + 1}. ${l}` : l);
+  const labeled = sections.filter((s) => s.label);
   const parts: string[] = [];
   if (spec.yaml) {
     const a = input.legal;
@@ -198,10 +233,10 @@ export function buildCustomMarkdown(spec: CustomSpec, input: CustomInput): { mar
   parts.push(`# ${spec.title ?? input.title}`);
   if (!spec.hideSource && !spec.yaml) parts.push(`> Fonte: ${input.fileName} · ${input.pageCount} p. · ${input.documentType}`);
   if (spec.toc) {
-    const entries = sections.length ? sections.map((s, i) => heading(s.label, i)) : blocks.flatMap((b) => (b.kind === 'heading' ? [b.text] : []));
+    const entries = sections.length ? [...(confronto ? ['Confronto por pedido'] : []), ...labeled.map((s, i) => heading(s.label, i))] : blocks.flatMap((b) => (b.kind === 'heading' ? [b.text] : []));
     if (entries.length) parts.push(`## Sumário\n\n${entries.map((e) => `- ${e}`).join('\n')}`);
   }
-  const body = sections.length ? sections.map((s, i) => `## ${heading(s.label, i)}\n\n${s.body}`).join('\n\n') : full();
+  const body = sections.length ? sections.map((s) => (s.label ? `## ${heading(s.label, labeled.indexOf(s))}\n\n${s.body}` : s.body)).join('\n\n') : full();
   parts.push(applyBold(body, spec.bold, input.legal));
   if (spec.numbered && !sections.length) warnings.push('Numeração de seções não aplicada: a descrição não lista seções.');
   if (spec.ignored.length) warnings.push(`Instruções não aplicadas: ${spec.ignored.map((x) => `“${x.text}” (${x.reason})`).join('; ')}.`);

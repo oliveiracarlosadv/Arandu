@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import type { ProcessResult } from '../types';
-import { downloadMerged, downloadMergedZip } from '../modules/batch/merge';
+import { confrontoPieces, downloadMerged, downloadMergedZip, mergedMarkdown } from '../modules/batch/merge';
+import { exportPdf } from '../modules/export/pdf';
 import { getJobs, useJobs } from '../modules/batch/queue';
 import { fmtInt } from '../utils/format';
 import { Button, Modal, Toggle } from './ui';
@@ -17,6 +18,14 @@ export function mergeWhenDone(ids: string[]) {
   if (ids.length > 1) groups.push(new Set(ids));
 }
 
+/** Ordem natural das peças no processo. */
+const ORDER = ['peticao', 'contestacao', 'replica', 'ata', 'sentenca', 'recurso', 'acordao'];
+const rank = (r: ProcessResult) => {
+  const k = (r.legal?.documentType ?? r.documentType).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const i = ORDER.findIndex((o) => k.startsWith(o));
+  return i < 0 ? ORDER.length : i;
+};
+
 export function MergeDialogHost() {
   const jobs = useJobs();
   const [items, setItems] = useState<Item[] | null>(null);
@@ -24,10 +33,13 @@ export function MergeDialogHost() {
   const [title, setTitle] = useState('');
   const [toc, setToc] = useState(true);
   const [separate, setSeparate] = useState(true);
+  const [confronto, setConfronto] = useState(false);
 
   useEffect(() => {
     openFn = (results, f) => {
-      setItems(results.map((result) => ({ result, on: true })));
+      const sorted = [...results].sort((a, b) => rank(a) - rank(b));
+      setItems(sorted.map((result) => ({ result, on: true })));
+      setConfronto(!!confrontoPieces(sorted));
       setFailed(f);
       setTitle('Documentos reunidos');
     };
@@ -46,7 +58,8 @@ export function MergeDialogHost() {
   if (!items) return null;
   const close = () => setItems(null);
   const chosen = items.filter((x) => x.on).map((x) => x.result);
-  const opts = { title: title.trim() || 'Documentos reunidos', toc };
+  const canConfront = !!confrontoPieces(chosen);
+  const opts = { title: title.trim() || 'Documentos reunidos', toc, confronto: canConfront && confronto };
   const move = (i: number, d: number) => setItems((l) => {
     const n = [...l!];
     [n[i], n[i + d]] = [n[i + d], n[i]];
@@ -61,6 +74,7 @@ export function MergeDialogHost() {
       footer={
         <>
           <Button variant="ghost" onClick={close}>Fechar</Button>
+          <Button disabled={!chosen.length} onClick={() => exportPdf(mergedMarkdown(chosen, opts), opts.title)}>PDF</Button>
           <Button disabled={!chosen.length} onClick={() => downloadMerged(chosen, opts)}>Baixar MD único</Button>
           <Button variant="primary" disabled={!chosen.length} onClick={() => downloadMergedZip(chosen, opts, separate)}>Baixar ZIP</Button>
         </>
@@ -84,6 +98,13 @@ export function MergeDialogHost() {
         ))}
       </ol>
       <p className="mt-2 text-[12px]">{chosen.length} documento(s) · cerca de {fmtInt(chosen.reduce((a, r) => a + r.stats.finalTokens, 0))} tokens</p>
+      <Toggle
+        checked={canConfront && confronto}
+        disabled={!canConfront}
+        onChange={setConfronto}
+        label="Confronto pedido a pedido"
+        description={canConfront ? 'Para cada pedido da petição: o que a outra parte alegou e o que foi respondido na réplica (trechos literais).' : 'Disponível quando houver uma petição com pedidos e uma contestação ou réplica.'}
+      />
       <Toggle checked={toc} onChange={setToc} label="Sumário no início" />
       <Toggle checked={separate} onChange={setSeparate} label="Incluir também os MDs separados no ZIP" />
     </Modal>

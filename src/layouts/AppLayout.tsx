@@ -9,6 +9,7 @@ import { useJobs } from '../modules/batch/queue';
 const NAV: { page: Route['page']; path: string; label: string; icon: string }[] = [
   { page: 'home', path: '/', label: 'Converter', icon: 'upload' },
   { page: 'workspace', path: '/workspace', label: 'Workspace Jurídico', icon: 'scale' },
+  { page: 'profile', path: '/perfil', label: 'Meu perfil', icon: 'user' },
   { page: 'models', path: '/modelos', label: 'Central de Modelos', icon: 'cpu' },
   { page: 'settings', path: '/configuracoes', label: 'Configurações', icon: 'settings' },
   { page: 'privacy', path: '/privacidade', label: 'Privacidade', icon: 'shield' },

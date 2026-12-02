@@ -32,7 +32,8 @@ describe('Interpretação da descrição', () => {
   it('declara o que não consegue atender', () => {
     const s = parseInstructions('Traduza para o inglês. Use um tom divertido');
     expect(s.ignored.map((x) => x.text)).toEqual(['Traduza para o inglês', 'Use um tom divertido']);
-    expect(hasInstructions(s)).toBe(false);
+    expect(s.fallback).toBe(true); // não bloqueia: usa a estrutura padrão
+    expect(hasInstructions(s)).toBe(true);
   });
 });
 

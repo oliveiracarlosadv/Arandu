@@ -6,6 +6,7 @@ import { db } from '../services/db';
 import { usePwa, promptInstall } from '../services/pwa';
 import { useHardware, refreshOcrStatus } from '../hooks/useAppState';
 import { removeOcrAssets } from '../modules/ocr/ocrAssets';
+import { clearProfile } from '../services/profile';
 import { resetOnboarding } from '../components/Onboarding';
 import { fmtBytes } from '../utils/format';
 
@@ -37,6 +38,7 @@ export default function SettingsPage() {
     if (typeof caches !== 'undefined') for (const k of await caches.keys()) if (/arandu|transformers/.test(k)) await caches.delete(k);
     await removeOcrAssets();
     localStorage.removeItem('arandu.settings');
+    clearProfile();
     updateSettings({ ...DEFAULT_SETTINGS });
     void refreshOcrStatus();
     void refreshUsage();

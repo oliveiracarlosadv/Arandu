@@ -8,6 +8,7 @@ import { Button } from './ui';
 const EXAMPLES: { name: string; text: string }[] = [
   { name: 'Entender o processo', text: 'Quero entender rápido o processo: quem processou quem, o que foi pedido, quanto está em jogo e o que o juiz decidiu. Coloque as partes numa tabela e destaque os valores. Não precisa do texto completo.' },
   { name: 'Contrato', text: 'Quero saber o que cada parte tem que fazer, quanto vai ser pago e quando vence. Tudo bem curto, em tabela.' },
+  { name: 'Pedido × defesa × réplica', text: 'Quero os pedidos da petição inicial, o que foi contestado e o que foi alegado na réplica. Por exemplo: o que o reclamante pediu, o que a empresa alegou e o que o reclamante falou da alegação da empresa.' },
   { name: 'Linha do tempo', text: 'Me mostre as datas importantes em ordem, com o número da página, e depois o texto completo.' },
 ];
 const field = 'rounded-lg border border-ink-200 bg-white px-3 py-2 text-[13px] dark:border-white/10 dark:bg-ink-850';
@@ -46,8 +47,8 @@ export function CustomInstructions({ value, onChange }: { value: string; onChang
           {understood.length ? <ul className="mt-1 list-disc pl-4 text-ink-700 dark:text-ink-300">{understood.map((u) => <li key={u}>{u}</li>)}</ul> : <p className="mt-1 text-ink-500">Ainda não entendi o que você quer. Cite os assuntos (partes, pedidos, valores, decisão, prazos, datas, fatos…).</p>}
           {spec.ignored.length > 0 && (
             <>
-              <div className="mt-2 font-medium text-amber-800 dark:text-amber-300">Não será aplicado</div>
-              <ul className="mt-1 list-disc pl-4 text-amber-800 dark:text-amber-300">{spec.ignored.map((x, i) => <li key={i}>“{x.text}”: {x.reason}</li>)}</ul>
+              <div className="mt-2 font-medium text-ink-700 dark:text-ink-300">Observação</div>
+              <ul className="mt-1 list-disc pl-4 text-ink-500 dark:text-ink-400">{spec.ignored.map((x, i) => <li key={i}>“{x.text}”: {x.reason}</li>)}</ul>
             </>
           )}
         </div>

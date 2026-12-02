@@ -4,6 +4,7 @@
 
 import type { Block, Evidence } from '../../types';
 import { fold } from './instructions';
+import { STAMP } from './pieces';
 
 export interface Para { text: string; page?: number }
 
@@ -17,7 +18,16 @@ export function paragraphsFromBlocks(blocks: Block[]): Para[] {
     if (b.kind === 'paragraph' || b.kind === 'quote') out.push({ text: b.text, page: p });
     else if (b.kind === 'list') b.items.forEach((t) => out.push({ text: t.trim(), page: p }));
   }
-  return out.filter((x) => x.text.length >= 30);
+  return out.filter(usable);
+}
+
+const QUALIFICATION = /\bqualificad[oa]s?\b|\bpor (?:seu|sua|seus|suas|interm[ée]dio de (?:seu|sua)s?) (?:advogad|procurador|patron)|\bvem,?\s+(?:mui\s+)?respeitosamente|\b(?:em|na) ep[íi]grafe\b|\binscrit[oa] no (?:cpf|cnpj)/i;
+/** Parágrafo que pode servir de argumento: não é carimbo, título nem qualificação das partes. */
+function usable(p: Para): boolean {
+  const t = p.text.trim();
+  if (t.length < 40 || STAMP.test(t) || QUALIFICATION.test(t)) return false;
+  const letters = t.replace(/[^A-Za-zÀ-ÿ]/g, '');
+  return !(letters.length && letters.replace(/[^A-ZÀ-Þ]/g, '').length / letters.length > 0.8); // título em caixa alta
 }
 
 /** Parágrafos do texto extraído; a página vem dos marcadores do Markdown, quando houver. */
@@ -26,14 +36,16 @@ export function paragraphsFromText(rawText: string, markdown: string): Para[] {
     const idx = markdown.indexOf(text.slice(0, 40));
     const m = idx < 0 ? undefined : [...markdown.slice(0, idx).matchAll(/<!-- página (\d+) -->/g)].pop();
     return { text, page: m ? Number(m[1]) : undefined };
-  });
+  }).filter(usable);
 }
 
 const STOP = new Set(('que para pela pelo pelas pelos com como mais sobre entre ante desde esta este esse essa isso isto seus suas seu sua dele dela deles delas cada todo toda todos todas demais quanto quando onde qual quais forma modo caso fato fatos ainda apenas sendo seja sejam ser sido foram tendo tem ter havia houve deve devem deverá dever deveria pois porque porém contudo assim então também conforme nos termos art artigo artigos inciso lei leis bem como dos das nas nos uma umas uns ' +
   'reclamante reclamantes reclamada reclamado reclamadas autor autora autores réu ré rés requerente requerida requerido parte partes empresa empregado empregador processo ação autos juízo juiz excelência vossa ' +
   'pedido pedidos pede pedem requer requerem requerimento postula pleiteia pugna condenação condenar condenada condenado pagamento pagar pago paga valor valores devido devida devidos devidas direito direitos ' +
   'improcedência improcedente procedência procedente total totalmente parcial parcialmente alegação alegações alega alegou sustenta impugna impugnação contesta contestação réplica defesa razão razões ' +
-  'sentido presente vista acima abaixo referido referida mesmo mesma outro outra outros outras qualquer nenhum nenhuma tanto tais tal sempre nunca não sim muito pouco').split(/\s+/).map((w) => fold(w)));
+  'sentido presente vista acima abaixo referido referida mesmo mesma outro outra outros outras qualquer nenhum nenhuma tanto tais tal sempre nunca não sim muito pouco ' +
+  // termos de remissão legal: aparecem em quase todo parágrafo jurídico e não indicam o assunto
+  'constituição federal código civil processo trabalho consolidação clt cpc artigo artigos parágrafo inciso alínea seguintes súmula tst stf stj tribunal superior regional juízo vara exordial inicial autos').split(/\s+/).map((w) => fold(w)));
 
 const stems = (t: string) => [...new Set((fold(t).match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !STOP.has(w) && !/^\d+$/.test(w)).map((w) => w.slice(0, 6)))];
 
@@ -46,7 +58,7 @@ function bestMatches(request: string, paras: Para[], idf: Map<string, number>): 
     const ps = new Set(stems(para.text));
     const shared = req.filter((s) => ps.has(s));
     return { para, shared, score: shared.reduce((a, s) => a + (idf.get(s) ?? 0), 0) };
-  }).filter((m) => m.shared.length > 0 && m.score >= 1.6).sort((a, b) => b.score - a.score);
+  }).filter((m) => m.shared.length >= Math.min(2, req.length) && m.score >= 2.2).sort((a, b) => b.score - a.score);
   if (!scored.length) return [];
   return scored.filter((m, i) => i === 0 || (i === 1 && m.score >= scored[0].score * 0.85));
 }
@@ -66,6 +78,7 @@ export interface ConfrontoInput {
   defesa: Para[];
   replica: Para[];
   labels?: { pedido?: string; defesa?: string; replica?: string };
+  /** Ignorado: o confronto é sempre em blocos por pedido (tabelas com textos longos ficam ilegíveis). */
   format?: 'tabela' | 'lista';
   pages?: boolean;
   headingLevel?: number;
@@ -87,10 +100,6 @@ export function buildConfronto(c: ConfrontoInput): string {
   });
   const head = [`${h} Confronto por pedido`, `> Para cada pedido, os trechos de ${L.defesa.toLowerCase()} e ${L.replica.toLowerCase()} localizados automaticamente por palavras-chave. Os trechos são literais; confira a íntegra das peças.`];
   if (!rows.length) return [...head, 'Não foram identificados pedidos na petição inicial.'].join('\n\n');
-  if (c.format === 'tabela') {
-    const esc = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
-    return [...head, [`| # | Pedido (${L.pedido}) | ${L.defesa} | ${L.replica} |`, '|-|-|-|-|', ...rows.map((r, i) => `| ${i + 1} | ${esc(r.pedido)}${pg(r.page)} | ${esc(r.defesa)} | ${esc(r.replica)} |`)].join('\n')].join('\n\n');
-  }
   return [...head, ...rows.map((r, i) => [
     `${h}# ${i + 1}. ${r.pedido.length > 90 ? r.pedido.slice(0, 90).replace(/\s+\S*$/, '') + '…' : r.pedido}\n`,
     `- **O que foi pedido (${L.pedido}${pg(r.page).replace(/^ \(|\)$/g, '') ? ', ' + pg(r.page).slice(2, -1) : ''}):** ${r.pedido}`,

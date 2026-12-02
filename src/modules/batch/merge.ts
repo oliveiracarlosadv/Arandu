@@ -65,7 +65,6 @@ export function mergedMarkdown(results: ProcessResult[], opts: MergeOptions): st
         ...(pieces.contestacao ? { defesa: 'Contestação' } : {}),
         ...(pieces.replica ? { replica: 'Réplica' } : {}),
       },
-      format: opts.confrontoFormat,
     }));
   }
   results.forEach((r, i) => parts.push('---', `## Documento ${i + 1}: ${inline(r.fileName)}`, embed(r.markdown, i + 1)));

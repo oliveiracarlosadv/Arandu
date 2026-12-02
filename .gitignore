@@ -11,3 +11,6 @@ public/vendor
 Texto Release.rtf
 .claude/
 HISTORICO-CLAUDE.md
+
+# testes locais com documentos reais (nunca versionar)
+tests/zz-local*

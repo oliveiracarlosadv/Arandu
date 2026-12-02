@@ -31,6 +31,8 @@ export interface CustomSpec {
   compare: boolean;
   /** Nada específico foi reconhecido: usa a estrutura padrão. */
   fallback: boolean;
+  /** Regras de conduta do roteiro ("não inventar fatos", "linguagem técnica"…): já atendidas pelo modo literal. */
+  rules: string[];
 }
 
 /** Minúsculas sem acento, preservando o comprimento (índices equivalem aos do texto original). */
@@ -65,6 +67,9 @@ const containedField = (n: string) => ALIASES.find((x) => new RegExp(`(^|\\s)${x
 const LEAD = /^(?:quero(?: que)?|gostaria(?: de| que)?|desejo|preciso(?: de| que)?|por favor|inclu\w+|coloc\w+|coloqu\w+|adicion\w+|mostr\w+|apresent\w+|organiz\w+|estrutur\w*|separ\w+|divid\w+|comec\w+|inici\w+|termin\w+|finaliz\w+|primeiro|segundo|depois|em seguida|por fim|por ultimo|entao|tambem|no inicio|no final|ao final|no fim|apenas|somente|so|ordem|sequencia|secao|secoes|o md|o markdown|o documento|o arquivo|lista de|lista com|uma lista|tabela de|tabela com|uma tabela|que|tenha|contenha|seja|com|em|por|de|das|dos|da|do|as|os|a|o|uma|um|e)(?=\s|$)[\s:]*/;
 const TAIL = /[\s,]*(?:(?:em|como|no formato de|na forma de|formato)\s+)?(?:forma de\s+)?(?:uma?\s+)?(?:tabelas?|listas?|topicos|bullets?)$|[\s]+(?:no inicio|no final|ao final|no fim|primeiro|depois)$|[\s.:;,]+$/;
 const NEEDS_AI = /\b(tom (formal|informal|divertido|leve|serio)|escrev\w+ como|traduz\w*|reescrev\w*|parafrase\w*|opin\w+|linguagem (?:simples|clara|acessivel)|com (?:suas|outras) palavras|de forma (criativa|persuasiva)|suger\w+ (uma|um|teses?|estrategia)|parecer)/;
+const RULE_ALWAYS = /^(nao (inventar|invente|presumir|presuma|omitir|omita|criar|crie|deduzir)|diferenci\w+ (alegac|fatos)|utiliz\w+ (somente|apenas) )/;
+const DIRECTIVE = /^(nao |sem |use\b|usar\b|seja\b|ser\b|manter\b|cite\b|citar\b|sempre\b|nunca\b|siga\b|atencao\b|quando (nao )?houver|linguagem\b|(evit|utiliz|diferenci|identific|indic|declar|apont|analis|mantenh|prioriz|respeit|consider|lembr|preserv|transcrev|separ)(ar|e|em|ue|uem|ando|a)\b|(clar[ao]s?|objetiv[ao]s?|tecnic[ao]s?|precis[ao]s?|concis[ao]s?|completa?s?)$)/;
+const ANALYSIS = /\b(pontos? (fortes?|fracos?)|fragilidad\w*|riscos?\b|contradic\w*|oportunidad\w*|estrateg\w*|providencias?|recomend\w*|controvertid\w*|situacao atual|esta sendo discutido|cada parte sustenta|provas que ainda|chances?|probabilidad\w*|teses? (juridicas?|de defesa)|parecer|prognostic\w*|viabilidad\w*)/;
 const BOLD = /\b(negrito|destac\w+|destaqu\w+|realc\w+)\b/;
 const EXCLUDE = /^(?:sem|nao (?:quero|inclu\w+|coloc\w+|coloqu\w+|mostr\w+|list\w+)|remov\w+|exclu\w+|retir\w+|omit\w+|elimin\w+|tire|tirar)\s+/;
 const BOLD_TARGETS: [BoldTarget, RegExp][] = [
@@ -90,7 +95,7 @@ function strip(raw: string): { raw: string; n: string } {
 }
 
 export function parseInstructions(text: string): CustomSpec {
-  const spec: CustomSpec = { sections: [], excluded: [], only: false, numbered: false, toc: false, yaml: false, hideSource: false, bold: [], ignored: [], compare: false, fallback: false };
+  const spec: CustomSpec = { sections: [], excluded: [], only: false, numbered: false, toc: false, yaml: false, hideSource: false, bold: [], ignored: [], compare: false, fallback: false, rules: [] };
   const addSection = (label: string, field?: FieldKey, format?: SectionFormat) => {
     const l = label.charAt(0).toUpperCase() + label.slice(1);
     const same = spec.sections.find((s) => fold(s.label) === fold(l));
@@ -202,6 +207,12 @@ export function parseInstructions(text: string): CustomSpec {
         }
       }
       if (!body.trim()) continue;
+      const nb = fold(body).trim();
+      // Regras de conduta ("Não inventar fatos, documentos ou decisões", "Utilizar linguagem técnica"):
+      // não são seções. O ARANDU já trabalha só com o texto literal.
+      if (RULE_ALWAYS.test(nb) || (explicit && DIRECTIVE.test(nb))) { spec.rules.push(body.trim()); continue; }
+      // Pedidos de análise/opinião ("pontos fortes", "riscos", "estratégia"): exigem IA.
+      if (ANALYSIS.test(nb)) { ignore(body, 'pede análise ou opinião jurídica, que exige IA; o ARANDU organiza o texto das peças, mas não avalia o caso'); continue; }
       if (!explicit) { prose(body); continue; }
       if (NEEDS_AI.test(fold(body))) { ignore(body, 'exige IA para redigir ou interpretar; o ARANDU só reorganiza o texto do documento'); continue; }
 
@@ -310,6 +321,7 @@ function describeFlags(s: CustomSpec): boolean {
 export function describeSpec(s: CustomSpec): string[] {
   const out: string[] = [];
   if (s.fallback) out.push('Não identifiquei assuntos específicos; será usada a estrutura padrão abaixo');
+  if (s.rules.length) out.push(`Regras de fidelidade (${s.rules.length}) já atendidas: o ARANDU usa só o texto literal das peças, sem inventar`);
   if (s.compare) out.push('Confronto pedido a pedido: o que foi pedido × o que a outra parte alegou × o que foi respondido na réplica');
   if (s.title) out.push(`Título: ${s.title}`);
   s.sections.forEach((x, i) => out.push(`${i + 1}ª seção: ${x.label}${x.format ? ` (${x.format})` : ''}`));

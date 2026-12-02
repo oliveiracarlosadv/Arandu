@@ -9,6 +9,7 @@ import { PATTERNS } from '../legal/patterns';
 import { renderMarkdown } from '../markdown/renderer';
 import { escapeTableCell } from '../../utils/text';
 import { buildConfronto, paragraphsFromBlocks } from './confronto';
+import { extractRequestItems, segmentPieces, STAMP } from './pieces';
 import { fold, type BoldTarget, type CustomSection, type CustomSpec, type SectionFormat } from './instructions';
 
 export interface CustomInput {
@@ -69,7 +70,7 @@ function chronology(blocks: Block[]): Evidence[] {
   for (const b of blocks) {
     if (b.kind === 'pagebreak') { page = b.page; continue; }
     const texts = b.kind === 'list' ? b.items : b.kind === 'table' ? b.rows.map((r) => r.join(' | ')) : 'text' in b ? [b.text] : [];
-    for (const t of texts) for (const m of t.matchAll(re)) {
+    for (const t of texts) for (const m of STAMP.test(t) ? [] : t.matchAll(re)) {
       const ts = parseDate(m[0]);
       if (ts === null) continue;
       const i = m.index ?? 0;
@@ -78,7 +79,8 @@ function chronology(blocks: Block[]): Evidence[] {
       ev.push({ ts, value: `${m[0]} — ${t.slice(start, rel < 0 ? t.length : i + m[0].length + rel + 1).trim()}`, page: b.page ?? page });
     }
   }
-  return ev.sort((a, b) => a.ts - b.ts).filter((e, i, l) => l.findIndex((x) => x.value === e.value) === i);
+  // Limite: processos longos têm centenas de datas; mantém as 200 primeiras em ordem cronológica.
+  return ev.sort((a, b) => a.ts - b.ts).filter((e, i, l) => l.findIndex((x) => x.value === e.value) === i).slice(0, 200);
 }
 
 function fieldItems(a: LegalAnalysis, blocks: Block[], s: CustomSection): { items: Evidence[]; pairs?: boolean } {
@@ -175,18 +177,26 @@ export function buildCustomMarkdown(spec: CustomSpec, input: CustomInput): { mar
 
   // Peças: o documento inteiro é a peça pedida (arquivo da contestação) ou um trecho dele (PDF do processo).
   const docType = fold(input.documentType);
+  const pieces = segmentPieces(blocks);
+  const hasPieces = pieces.some((p) => p.kind !== 'outro') && pieces.length > 1;
   const pieceBlocks = (field: 'contestacao' | 'replica'): Block[] => {
     if (docType.startsWith(field)) return blocks;
+    if (hasPieces) return pieces.find((p) => p.kind === field)?.blocks ?? [];
     return headingRanges(blocks, field === 'contestacao' ? 'Contestação' : 'Réplica').flatMap(([a, z]) => blocks.slice(a + 1, z));
   };
-  const isPeticao = docType.startsWith('peticao') || input.legal.requests.length > 0;
+  const peticaoBlocks = hasPieces ? pieces.find((p) => p.kind === 'peticao')?.blocks ?? [] : blocks;
+  const requests = (() => {
+    const r = extractRequestItems(peticaoBlocks);
+    return r.length ? r : input.legal.requests;
+  })();
+  const isPeticao = docType.startsWith('peticao') || requests.length > 0;
   let confronto: string | undefined;
   if (spec.compare && isPeticao) {
     const defesa = paragraphsFromBlocks(pieceBlocks('contestacao'));
     const replica = paragraphsFromBlocks(pieceBlocks('replica'));
     // No mesmo arquivo há petição e ao menos uma das respostas (ex.: PDF integral do processo).
     if (!docType.startsWith('contestacao') && !docType.startsWith('replica') && (defesa.length || replica.length)) {
-      confronto = buildConfronto({ requests: input.legal.requests, defesa, replica, format: spec.sections.find((x) => x.field === 'pedidos')?.format ?? spec.globalFormat, pages });
+      confronto = buildConfronto({ requests, defesa, replica, pages });
     }
   }
 

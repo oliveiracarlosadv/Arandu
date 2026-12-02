@@ -7,6 +7,7 @@ import type { Block, Evidence, LegalAnalysis, LegalLawyer, LegalParty } from '..
 import { classifyLegal } from './classifier';
 import { decodeCnj } from './cnj';
 import { PATTERNS, monthIndex } from './patterns';
+import { extractRequestItems, pieceBlocksOf } from '../custom/pieces';
 
 interface Segment {
   text: string;
@@ -276,7 +277,11 @@ export function analyzeLegal(blocks: Block[], fullText: string): LegalAnalysis {
   const deadlines = findSentences(/\b(?:no )?prazo (?:de|m[áa]ximo de|legal de)\s+(?:\d{1,3}|[a-zç]+)\s*(?:\([a-zç ]+\)\s*)?(?:dias?|horas?|meses|anos)(?:\s+[úu]teis|\s+corridos)?|\bem at[ée]\s+\d{1,3}\s*(?:\([a-zç ]+\)\s*)?dias(?:\s+[úu]teis)?/gi, segs, 15);
   const obligations = findSentences(/\b(?:obriga-se|obrigam-se|compromete-se|comprometem-se|fica(?:m)? obrigad[oa]s?|dever[áã]o?\s+(?:pagar|entregar|efetuar|cumprir|restituir|indenizar|reintegrar|anotar|recolher)|condeno|condenar a reclamada a|condenar o r[ée]u a)\b/gi, segs, 15);
 
-  const requests = sectionItems(blocks, /^(?:[IVX\d]+[.)\s\u2013-]*)?\s*D[OA]S?\s+(PEDIDOS?|REQUERIMENTOS?)\b|^PEDIDOS?$|^REQUERIMENTOS?$/i, 40);
+  // Pedidos: itens após "DOS PEDIDOS"/"…requer:", com linhas quebradas unidas; senão, seção pelo título.
+  // PDF integral do processo: os pedidos vêm só da petição inicial (não da réplica, recursos etc.).
+  const peticao = pieceBlocksOf(blocks, 'peticao');
+  const fromItems = extractRequestItems(peticao.length ? peticao : blocks);
+  const requests = fromItems.length ? fromItems : sectionItems(blocks, /^(?:[IVX\d]+[.)\s\u2013-]*)?\s*D[OA]S?\s+(PEDIDOS?|REQUERIMENTOS?)\b|^PEDIDOS?$|^REQUERIMENTOS?$/i, 40);
   if (!requests.length) {
     requests.push(...findSentences(/\b(?:requer(?:-se|em)?|pede(?:-se|m)?|pediu|postula(?:m)?|pleiteia(?:m)?|pugna(?:m)?)\b(?: (?:a|o|as|os|seja|sejam|que|pela|pelo|pelas|pelos|indeniza\w*|pagamento|condena\w*|reconhecimento|declara\w*|restitui\w*|devolu\w*|horas|danos|verbas|tutela))/gi, segs, 10));
   }

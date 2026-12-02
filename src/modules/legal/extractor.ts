@@ -278,7 +278,7 @@ export function analyzeLegal(blocks: Block[], fullText: string): LegalAnalysis {
 
   const requests = sectionItems(blocks, /^(?:[IVX\d]+[.)\s\u2013-]*)?\s*D[OA]S?\s+(PEDIDOS?|REQUERIMENTOS?)\b|^PEDIDOS?$|^REQUERIMENTOS?$/i, 40);
   if (!requests.length) {
-    requests.push(...findSentences(/\b(?:requer(?:-se)?|pede(?:-se)?|postula)\b(?: a| o| seja| sejam| que)/gi, segs, 10));
+    requests.push(...findSentences(/\b(?:requer(?:-se|em)?|pede(?:-se|m)?|pediu|postula(?:m)?|pleiteia(?:m)?|pugna(?:m)?)\b(?: (?:a|o|as|os|seja|sejam|que|pela|pelo|pelas|pelos|indeniza\w*|pagamento|condena\w*|reconhecimento|declara\w*|restitui\w*|devolu\w*|horas|danos|verbas|tutela))/gi, segs, 10));
   }
   const legalGrounds = headingsUnder(blocks, /D[OA]S?\s+(?:DIREITO|FUNDAMENTOS?(?: JUR[ÍI]DICOS?)?)|FUNDAMENTA[ÇC][ÃA]O|DO M[ÉE]RITO|M[ÉE]RITO/i);
 

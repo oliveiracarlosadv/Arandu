@@ -22,9 +22,25 @@ export interface CustomInput {
 
 const core = (s: string) => fold(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\b(d[oae]s?|[ivx]+|\d+)\b/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** Índices [início, fim) das seções do documento cujo título corresponde ao nome pedido. */
+/** Títulos equivalentes usados em peças e decisões brasileiras. */
+const HEADING_SYNONYMS: Record<string, string[]> = {
+  fatos: ['fatos', 'relatorio', 'historico', 'sintese fatica', 'breve relato'],
+  fundamentos: ['fundamentos', 'fundamentacao', 'direito', 'merito', 'razoes de decidir'],
+  'resultado decisao': ['dispositivo', 'conclusao', 'decisao', 'acordao'],
+  pedidos: ['pedidos', 'pedido', 'requerimentos', 'requerimento'],
+};
+
+/** Índices [início, fim) das seções do documento cujo título corresponde ao nome pedido (ou a um sinônimo). */
 function headingRanges(blocks: Block[], name: string): [number, number][] {
-  const want = core(name);
+  const base = core(name);
+  for (const want of HEADING_SYNONYMS[base] ?? [base]) {
+    const r = headingRangesExact(blocks, want);
+    if (r.length) return r;
+  }
+  return [];
+}
+
+function headingRangesExact(blocks: Block[], want: string): [number, number][] {
   if (want.length < 3) return [];
   const out: [number, number][] = [];
   blocks.forEach((b, i) => {

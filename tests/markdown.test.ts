@@ -97,7 +97,7 @@ describe('Tokens e resumo', () => {
     expect(n).toBeGreaterThan(100);
     const h = heuristicTokens(SENTENCA_TXT);
     expect(Math.abs(h - n) / n).toBeLessThan(0.6);
-  });
+  }, 30_000); // carrega o tokenizer (~2 MB); lento sob pressão de memória
   it('resumo extrativo usa apenas frases literais', () => {
     const blocks = textToBlocks(SENTENCA_TXT);
     const s = extractiveSummary(blocks, 3);

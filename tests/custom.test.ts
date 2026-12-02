@@ -22,12 +22,12 @@ describe('Interpretação da descrição', () => {
     expect(s.ignored).toEqual([]);
   });
   it('frase corrida, em ordem', () => {
-    expect(labels('Quero que comece com as partes, depois os pedidos, em seguida os valores e por fim o resultado.')).toEqual(['Partes', 'Pedidos', 'Valores', 'Resultado']);
+    expect(labels('Quero que comece com as partes, depois os pedidos, em seguida os valores e por fim o resultado.')).toEqual(['Partes', 'Pedidos', 'Valores', 'Resultado da decisão']);
     expect(labels('Estrutura: Relatório, Fundamentação, Dispositivo')).toEqual(['Relatório', 'Fundamentação', 'Dispositivo']);
   });
   it('opções gerais', () => {
     const s = parseInstructions('Título: Ficha\nNumere as seções\nSumário no início\nMetadados em YAML\nSem número de página\nDestaque valores, datas e prazos em negrito\nSem advogados e jurisprudência');
-    expect(s).toMatchObject({ title: 'Ficha', numbered: true, toc: true, yaml: true, pageRefs: false, bold: ['valores', 'datas', 'prazos'], excluded: ['advogados', 'jurisprudência'], sections: [], ignored: [] });
+    expect(s).toMatchObject({ title: 'Ficha', numbered: true, toc: true, yaml: true, pageRefs: false, bold: ['valores', 'datas', 'prazos'], excluded: ['advogados', 'jurisprudência citada'], sections: [], ignored: [] });
   });
   it('declara o que não consegue atender', () => {
     const s = parseInstructions('Traduza para o inglês. Use um tom divertido');
